@@ -14,10 +14,10 @@ Cloudflare Pages 直传也有 25 MiB 单文件限制。
 
    `powershell
    git remote add origin https://<用户名>:<PAT>@github.com/<用户名>/earths-web.git
-   git push -u origin master
+   git push -u origin main
    `
 
-3. 仓库 Settings → Pages → Source 选 Deploy from a branch → 分支 master、目录 / (root) → Save；
+3. 仓库 Settings → Pages → Source 选 Deploy from a branch → 分支 main、目录 / (root) → Save；
 4. 等 1–2 分钟，打开 https://<用户名>.github.io/earths-web/；
 5. 手机浏览器打开同一地址**两次**（第一次装 service worker，第二次把 wasm/pck 拉进缓存）；
 6. 菜单「添加到主屏幕」→ 之后断网也能玩。
