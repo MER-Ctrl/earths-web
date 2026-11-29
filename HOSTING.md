@@ -1,6 +1,6 @@
 # 上传到 HTTPS 静态托管（手机可离线玩）
 
-本目录是导出好的网页版（release + PWA），共 55 MB，其中 index.wasm 37.7 MB。
+本目录是导出好的网页版（release + PWA），共 56.1 MB，其中 index.wasm 37.7 MB。
 
 ## 为什么必须用 git push 或支持大文件的托管
 
