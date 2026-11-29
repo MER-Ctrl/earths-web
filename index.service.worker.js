@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795976822|5167984';
+const CACHE_VERSION = '1795977774|5208225';
 /** @type {string} */
 const CACHE_PREFIX = 'EARTHS-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -21,7 +21,15 @@ const CACHEABLE_FILES = ["index.wasm","index.pck"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)));
+	event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
+		await self.skipWaiting();
+		// cache: 'reload' 强制走网络：否则 GitHub Pages 的 10 分钟 HTTP 缓存会把旧文件写进新缓存
+		for (const url of CACHED_FILES) {
+			const resp = await fetch(new Request(url, { cache: 'reload' }));
+			if (!resp.ok) { throw new Error('precache failed: ' + url); }
+			await cache.put(url, resp);
+		}
+	}));
 });
 
 self.addEventListener('activate', (event) => {
@@ -33,6 +41,8 @@ self.addEventListener('activate', (event) => {
 	).then(function () {
 		// Enable navigation preload if available.
 		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
+	}).then(function () {
+		return self.clients.claim();
 	}));
 });
 
@@ -72,7 +82,7 @@ async function fetchAndCache(event, cache, isCacheable) {
 	let response = await event.preloadResponse;
 	if (response == null) {
 		// Or, go over network.
-		response = await self.fetch(event.request);
+		response = await self.fetch(event.request, { cache: 'reload' });
 	}
 
 	if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
