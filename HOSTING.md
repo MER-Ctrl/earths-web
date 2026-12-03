@@ -1,7 +1,7 @@
 # 上传到 HTTPS 静态托管（手机可离线玩）
 
 本目录是导出好的网页版（release + PWA），共 56.1 MB，其中 index.wasm 37.7 MB。
-构建标记：20261130-024257（页面 <meta name="earths-build"> 可查）
+构建标记：20261203-175939（页面 <meta name="earths-build"> 可查）
 
 ## 为什么要 git push
 
