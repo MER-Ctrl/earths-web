@@ -99,7 +99,65 @@ body {
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EARTHS">
 
-	<meta name="earths-build" content="20261223-222545">
+	<meta name="earths-build" content="20261224-000039">
+<script>
+(function () {
+  function waitForController() {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (!done) { done = true; resolve(); } }
+      if (navigator.serviceWorker.controller) { finish(); return; }
+      navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
+      setTimeout(finish, 15000);
+    });
+  }
+  function waitForInstall(reg) {
+    var worker = reg.installing || reg.waiting;
+    if (!worker) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      function check() {
+        if (worker.state === 'installed' || worker.state === 'redundant') {
+          worker.removeEventListener('statechange', check);
+          resolve(worker.state);
+        }
+      }
+      worker.addEventListener('statechange', check);
+      check();
+    });
+  }
+  if (!('serviceWorker' in navigator)) { window.__earthsPwa = Promise.resolve(); return; }
+  var hadController = !!navigator.serviceWorker.controller;
+  var reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  window.__earthsPwa = (async function () {
+    var reg = null;
+    try {
+      reg = await navigator.serviceWorker.register('index.service.worker.js', { updateViaCache: 'none' });
+      await reg.update();
+      var state = await waitForInstall(reg);
+      if (hadController && state === 'installed') {
+        // A new build is ready but clients.claim() has not fired yet. Do not
+        // start loading the old build for a second before reloading.
+        await new Promise(function (resolve) {
+          var timer = setTimeout(resolve, 4000);
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            clearTimeout(timer);
+            resolve();
+          }, { once: true });
+        });
+      }
+      if (!navigator.serviceWorker.controller) await waitForController();
+    } catch (err) {
+      if (navigator.onLine !== false) console.warn('EARTHS offline cache unavailable:', err);
+    }
+    return reg;
+  })();
+})();
+</script>
 </head>
 	<body>
 		<canvas id="canvas">
@@ -115,23 +173,35 @@ body {
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
-
 		<script>
 (function () {
-  if (!('serviceWorker' in navigator)) return;
-  var hadController = !!navigator.serviceWorker.controller;
-  var reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () {
-    if (!hadController || reloaded) return;
-    reloaded = true;
-    location.reload();
-  });
-})();
-</script><script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18668104,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+  function loadEngineScript() {
+    if (window.Engine) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'index.js';
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error('Failed to load index.js')); };
+      document.body.appendChild(script);
+    });
+  }
+  Promise.resolve(window.__earthsPwa).then(loadEngineScript).then(function () {
+    var extraPacks = ["index.media.pck"];
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3078644,"index.wasm":39514754,"index.media.pck":15595652},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
+// The head bootstrap owns SW registration/update; avoid a second registration
+// here (it would also reject noisily while offline).
+engine.installServiceWorker = function () { return Promise.resolve(); };(function () {
+  var originalStartGame = engine.startGame;
+  engine.startGame = function (override) {
+    return Promise.all(extraPacks.map(function (name) {
+      return engine.preloadFile(name, name);
+    })).then(function () {
+      return originalStartGame.call(engine, override);
+    });
+  };
+})();
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -232,7 +302,18 @@ const engine = new Engine(GODOT_CONFIG);
 		}, displayFailureNotice);
 	}
 }());
-		</script>
+  }).catch(function (error) {
+    console.error(error);
+    var status = document.getElementById('status');
+    var notice = document.getElementById('status-notice');
+    if (status) { status.style.display = 'flex'; status.style.visibility = 'visible'; }
+    if (notice) {
+      notice.style.display = 'block';
+      notice.textContent = String(error && error.message ? error.message : error);
+    }
+  });
+})();
+</script>
 	</body>
 </html>
 
